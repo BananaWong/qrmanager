@@ -1,0 +1,17 @@
+{
+  "name": "wechat-qr-manager",
+  "version": "1.0.0",
+  "description": "微信群二维码管理系统",
+  "scripts": {
+    "dev": "netlify dev",
+    "build": "echo 'Build complete'",
+    "deploy": "netlify deploy --prod"
+  },
+  "dependencies": {
+    "@netlify/functions": "^2.8.0",
+    "@netlify/blobs": "^8.0.0"
+  },
+  "devDependencies": {
+    "netlify-cli": "^17.0.0"
+  }
+}

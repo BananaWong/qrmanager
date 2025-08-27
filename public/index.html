@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>微信群二维码</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 500px;
+            margin: 50px auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+            color: #666;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #333;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* 用户页面样式 */
+        .user-view .header {
+            background: #2c3e50;
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .user-view .header h1 {
+            font-size: 22px;
+            font-weight: 500;
+        }
+        
+        .user-view .content {
+            padding: 40px 30px;
+            text-align: center;
+        }
+        
+        .qr-display {
+            margin-bottom: 30px;
+        }
+        
+        .qr-image {
+            max-width: 250px;
+            width: 100%;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+        }
+        
+        .no-qr {
+            color: #666;
+            padding: 60px 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            background: #fafafa;
+        }
+        
+        .error-message {
+            color: #dc3545;
+            padding: 20px;
+            background: #f8d7da;
+            border: 1px solid #f1aeb5;
+            border-radius: 4px;
+            margin: 20px;
+            text-align: center;
+        }
+        
+        .instruction {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        
+        .instruction h3 {
+            color: #495057;
+            font-size: 16px;
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+        
+        .instruction ol {
+            margin-left: 20px;
+            color: #6c757d;
+        }
+        
+        .instruction li {
+            margin-bottom: 5px;
+        }
+        
+        /* 管理页面样式 */
+        .admin-view .header {
+            background: #495057;
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .admin-view .header h1 {
+            font-size: 20px;
+            font-weight: 500;
+        }
+        
+        .logout-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .logout-btn:hover {
+            background: #545b62;
+        }
+        
+        .admin-content {
+            padding: 30px;
+        }
+        
+        .section {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .section:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        
+        .section h3 {
+            color: #495057;
+            font-size: 16px;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+        
+        .current-qr-preview {
+            text-align: center;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+        
+        .qr-preview {
+            max-width: 120px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+        }
+        
+        .qr-info {
+            margin-top: 15px;
+            font-size: 13px;
+            color: #6c757d;
+        }
+        
+        .upload-area {
+            border: 2px dashed #ced4da;
+            border-radius: 4px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .upload-area:hover {
+            border-color: #adb5bd;
+            background: #f8f9fa;
+        }
+        
+        .upload-area.dragover {
+            border-color: #6c757d;
+            background: #e9ecef;
+        }
+        
+        .upload-area.uploading {
+            pointer-events: none;
+            opacity: 0.6;
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        .upload-text {
+            color: #495057;
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+        
+        .upload-hint {
+            color: #6c757d;
+            font-size: 13px;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            background: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        
+        .btn:hover {
+            background: #f8f9fa;
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .btn-danger {
+            color: #dc3545;
+            border-color: #dc3545;
+        }
+        
+        .btn-danger:hover:not(:disabled) {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-secondary {
+            color: #6c757d;
+            border-color: #6c757d;
+        }
+        
+        .btn-secondary:hover:not(:disabled) {
+            background: #6c757d;
+            color: white;
+        }
+        
+        /* 登录页面 */
+        .login-view {
+            padding: 50px 40px;
+            text-align: center;
+        }
+        
+        .login-view h2 {
+            color: #495057;
+            font-size: 20px;
+            font-weight: 500;
+            margin-bottom: 30px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 5px;
+            color: #495057;
+            font-size: 14px;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: #495057;
+        }
+        
+        .btn-primary {
+            background: #495057;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background: #343a40;
+        }
+        
+        .alert {
+            padding: 12px 16px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        
+        .alert-success {
+            background: #d1e7dd;
+            color: #0a3622;
+            border: 1px solid #badbcc;
+        }
+        
+        .alert-danger {
+            background: #f8d7da;
+            color: #58151c;
+            border: 1px solid #f1aeb5;
+        }
+        
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #b8daff;
+        }
+        
+        .footer-note {
+            text-align: center;
+            color: #6c757d;
+            font-size: 12px;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        @media (max-width: 600px) {
+            .container {
+                margin: 20px;
+                border-radius: 0;
+            }
+            
+            .admin-view .header {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+            
+            .btn-group {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 加载中 -->
+    <div id="loadingView" class="container">
+        <div class="loading">
+            <div class="spinner"></div>
+            正在加载...
+        </div>
+    </div>
+
+    <!-- 用户页面 -->
+    <div id="userView" class="container user-view hidden">
+        <div class="header">
+            <h1>微信群二维码</h1>
+        </div>
+        <div class="content">
+            <div class="qr-display">
+                <div id="qrContainer">
+                    <div class="no-qr">正在加载二维码...</div>
+                </div>
+            </div>
+            
+            <div class="instruction">
+                <h3>使用方法</h3>
+                <ol>
+                    <li>长按上方二维码</li>
+                    <li>选择"识别图中二维码"</li>
+                    <li>点击"加入群聊"</li>
+                </ol>
+            </div>
+            
+            <div class="footer-note">
+                如无法加入群聊，请联系管理员获取帮助
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录页面 -->
+    <div id="loginView" class="container login-view hidden">
+        <h2>管理员登录</h2>
+        <div class="form-group">
+            <label class="form-label">管理密码</label>
+            <input type="password" id="passwordInput" class="form-input" placeholder="请输入管理密码">
+        </div>
+        <button id="loginBtn" class="btn-primary">登录</button>
+        <div id="loginAlert" class="alert" style="display: none;"></div>
+    </div>
+
+    <!-- 管理页面 -->
+    <div id="adminView" class="container admin-view hidden">
+        <div class="header">
+            <h1>二维码管理后台</h1>
+            <button id="logoutBtn" class="logout-btn">退出</button>
+        </div>
+        <div class="admin-content">
+            <div id="adminAlert" class="alert" style="display: none;"></div>
+            
+            <div class="section">
+                <h3>当前二维码</h3>
+                <div class="current-qr-preview">
+                    <div id="qrPreview">
+                        <div class="no-qr">正在加载...</div>
+                    </div>
+                    <div class="qr-info" id="qrInfo"></div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h3>上传新二维码</h3>
+                <label class="upload-area" id="uploadArea">
+                    <input type="file" id="fileInput" accept="image/*">
+                    <div class="upload-text">点击选择图片文件</div>
+                    <div class="upload-hint">支持 JPG、PNG 格式，最大 5MB</div>
+                </label>
+            </div>
+            
+            <div class="section">
+                <h3>操作</h3>
+                <div class="btn-group">
+                    <a href="/" target="_blank" class="btn btn-secondary">预览用户页面</a>
+                    <button id="clearBtn" class="btn btn-danger">删除当前二维码</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class QRSystem {
+            constructor() {
+                // 获取DOM元素
+                this.loadingView = document.getElementById('loadingView');
+                this.userView = document.getElementById('userView');
+                this.loginView = document.getElementById('loginView');
+                this.adminView = document.getElementById('adminView');
+                
+                this.qrContainer = document.getElementById('qrContainer');
+                this.passwordInput = document.getElementById('passwordInput');
+                this.loginBtn = document.getElementById('loginBtn');
+                this.loginAlert = document.getElementById('loginAlert');
+                this.logoutBtn = document.getElementById('logoutBtn');
+                
+                this.qrPreview = document.getElementById('qrPreview');
+                this.qrInfo = document.getElementById('qrInfo');
+                this.adminAlert = document.getElementById('adminAlert');
+                this.uploadArea = document.getElementById('uploadArea');
+                this.fileInput = document.getElementById('fileInput');
+                this.clearBtn = document.getElementById('clearBtn');
+                
+                this.adminToken = sessionStorage.getItem('admin_token');
+                
+                this.init();
+            }
+            
+            async init() {
+                this.bindEvents();
+                await this.checkViewMode();
+            }
+            
+            async checkViewMode() {
+                const urlParams = new URLSearchParams(window.location.search);
+                
+                if (urlParams.has('admin')) {
+                    if (this.adminToken) {
+                        await this.showAdminView();
+                    } else {
+                        this.showLoginView();
+                    }
+                } else {
+                    await this.showUserView();
+                }
+            }
+            
+            bindEvents() {
+                // 登录相关
+                this.loginBtn.addEventListener('click', () => this.login());
+                this.passwordInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.login();
+                });
+                this.logoutBtn.addEventListener('click', () => this.logout());
+                
+                // 文件上传
+                this.fileInput.addEventListener('change', (e) => {
+                    this.handleFile(e.target.files[0]);
+                });
+                
+                // 拖拽上传
+                this.uploadArea.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    this.uploadArea.classList.add('dragover');
+                });
+                
+                this.uploadArea.addEventListener('dragleave', () => {
+                    this.uploadArea.classList.remove('dragover');
+                });
+                
+                this.uploadArea.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    this.uploadArea.classList.remove('dragover');
+                    const files = e.dataTransfer.files;
+                    if (files.length > 0) {
+                        this.handleFile(files[0]);
+                    }
+                });
+                
+                // 删除按钮
+                this.clearBtn.addEventListener('click', () => this.clearQR());
+            }
+            
+            async showUserView() {
+                this.hideAllViews();
+                this.userView.classList.remove('hidden');
+                await this.loadUserQR();
+            }
+            
+            showLoginView() {
+                this.hideAllViews();
+                this.loginView.classList.remove('hidden');
+                this.passwordInput.focus();
+            }
+            
+            async showAdminView() {
+                this.hideAllViews();
+                this.adminView.classList.remove('hidden');
+                await this.loadAdminQR();
+            }
+            
+            hideAllViews() {
+                this.loadingView.classList.add('hidden');
+                this.userView.classList.add('hidden');
+                this.loginView.classList.add('hidden');
+                this.adminView.classList.add('hidden');
+            }
+            
+            async login() {
+                const password = this.passwordInput.value.trim();
+                if (!password) {
+                    this.showLoginAlert('请输入密码', 'danger');
+                    return;
+                }
+                
+                this.loginBtn.disabled = true;
+                this.loginBtn.textContent = '验证中...';
+                
+                try {
+                    // 使用密码作为token进行验证
+                    const response = await fetch('/api/qr', {
+                        method: 'GET',
+                        headers: {
+                            'Authorization': `Bearer ${password}`
+                        }
+                    });
+                    
+                    if (response.status === 401) {
+                        this.showLoginAlert('密码错误', 'danger');
+                        this.passwordInput.value = '';
+                        this.passwordInput.focus();
+                    } else {
+                        // 登录成功（无论是否有数据）
+                        this.adminToken = password;
+                        sessionStorage.setItem('admin_token', password);
+                        await this.showAdminView();
+                    }
+                } catch (error) {
+                    this.showLoginAlert('网络错误，请重试', 'danger');
+                } finally {
+                    this.loginBtn.disabled = false;
+                    this.loginBtn.textContent = '登录';
+                }
+            }
+            
+            logout() {
+                this.adminToken = null;
+                sessionStorage.removeItem('admin_token');
+                const baseUrl = window.location.href.split('?')[0];
+                window.location.href = baseUrl;
+            }
+            
+            async loadUserQR() {
+                try {
+                    const response = await fetch('/api/qr');
+                    const result = await response.json();
+                    
+                    if (result.success && result.data) {
+                        this.displayUserQR(result.data.image);
+                    } else {
+                        this.showUserNoQR();
+                    }
+                } catch (error) {
+                    this.showUserError();
+                }
+            }
+            
+            async loadAdminQR() {
+                try {
+                    const response = await fetch('/api/qr', {
+                        headers: {
+                            'Authorization': `Bearer ${this.adminToken}`
+                        }
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success && result.data) {
+                        this.displayAdminQR(result.data.image);
+                        this.updateQRInfo(result.data.timestamp);
+                    } else {
+                        this.showAdminNoQR();
+                    }
+                } catch (error) {
+                    this.showAdminAlert('加载数据失败', 'danger');
+                }
+            }
+            
+            displayUserQR(imageData) {
+                this.qrContainer.innerHTML = `
+                    <img src="${imageData}" alt="微信群二维码" class="qr-image">
+                `;
+            }
+            
+            displayAdminQR(imageData) {
+                this.qrPreview.innerHTML = `
+                    <img src="${imageData}" alt="二维码预览" class="qr-preview">
+                `;
+            }
+            
+            showUserNoQR() {
+                this.qrContainer.innerHTML = `
+                    <div class="no-qr">暂无可用的群二维码</div>
+                `;
+            }
+            
+            showAdminNoQR() {
+                this.qrPreview.innerHTML = `
+                    <div class="no-qr">暂无二维码</div>
+                `;
+                this.qrInfo.innerHTML = '';
+            }
+            
+            showUserError() {
+                this.qrContainer.innerHTML = `
+                    <div class="error-message">
+                        加载失败，请刷新页面重试
+                    </div>
+                `;
+            }
+            
+            async handleFile(file) {
+                if (!file) return;
+                
+                if (!file.type.startsWith('image/')) {
+                    this.showAdminAlert('请选择图片文件', 'danger');
+                    return;
+                }
+                
+                if (file.size > 5 * 1024 * 1024) {
+                    this.showAdminAlert('文件大小不能超过 5MB', 'danger');
+                    return;
+                }
+                
+                this.uploadArea.classList.add('uploading');
+                
+                try {
+                    const imageData = await this.fileToBase64(file);
+                    await this.uploadQR(imageData);
+                } catch (error) {
+                    this.showAdminAlert('上传失败，请重试', 'danger');
+                } finally {
+                    this.uploadArea.classList.remove('uploading');
+                    this.fileInput.value = '';
+                }
+            }
+            
+            fileToBase64(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+            
+            async uploadQR(imageData) {
+                try {
+                    const response = await fetch('/api/qr', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${this.adminToken}`
+                        },
+                        body: JSON.stringify({ image: imageData })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        this.showAdminAlert('二维码上传成功', 'success');
+                        await this.loadAdminQR();
+                    } else {
+                        this.showAdminAlert(result.message || '上传失败', 'danger');
+                    }
+                } catch (error) {
+                    this.showAdminAlert('网络错误，请重试', 'danger');
+                }
+            }
+            
+            async clearQR() {
+                if (!confirm('确定要删除当前二维码吗？')) return;
+                
+                this.clearBtn.disabled = true;
+                this.clearBtn.textContent = '删除中...';
+                
+                try {
+                    const response = await fetch('/api/qr', {
+                        method: 'DELETE',
+                        headers: {
+                            'Authorization': `Bearer ${this.adminToken}`
+                        }
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        this.showAdminAlert('二维码已删除', 'success');
+                        this.showAdminNoQR();
+                    } else {
+                        this.showAdminAlert(result.message || '删除失败', 'danger');
+                    }
+                } catch (error) {
+                    this.showAdminAlert('网络错误，请重试', 'danger');
+                } finally {
+                    this.clearBtn.disabled = false;
+                    this.clearBtn.textContent = '删除当前二维码';
+                }
+            }
+            
+            updateQRInfo(timestamp) {
+                const date = new Date(timestamp);
+                const now = new Date();
+                const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24));
+                const expiryDate = new Date(date.getTime() + 7 * 24 * 60 * 60 * 1000);
+                
+                let statusText = '';
+                let statusColor = '#6c757d';
+                
+                if (diffDays >= 7) {
+                    statusText = '状态：已过期';
+                    statusColor = '#dc3545';
+                } else if (diffDays >= 6) {
+                    statusText = '状态：明天过期';
+                    statusColor = '#fd7e14';
+                } else if (diffDays >= 5) {
+                    statusText = '状态：即将过期';
+                    statusColor = '#ffc107';
+                } else {
+                    statusText = '状态：正常';
+                    statusColor = '#198754';
+                }
+                
+                this.qrInfo.innerHTML = `
+                    <div style="color: ${statusColor}; font-weight: 500;">${statusText}</div>
+                    <div>上传：${date.toLocaleString('zh-CN')}</div>
+                    <div>过期：${expiryDate.toLocaleString('zh-CN')}</div>
+                `;
+            }
+            
+            showLoginAlert(message, type) {
+                this.loginAlert.textContent = message;
+                this.loginAlert.className = `alert alert-${type}`;
+                this.loginAlert.style.display = 'block';
+                
+                setTimeout(() => {
+                    this.loginAlert.style.display = 'none';
+                }, 3000);
+            }
+            
+            showAdminAlert(message, type) {
+                this.adminAlert.textContent = message;
+                this.adminAlert.className = `alert alert-${type}`;
+                this.adminAlert.style.display = 'block';
+                
+                setTimeout(() => {
+                    this.adminAlert.style.display = 'none';
+                }, 3000);
+            }
+        }
+        
+        // 初始化系统
+        new QRSystem();
+    </script>
+</body>
+</html>
